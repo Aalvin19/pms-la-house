@@ -542,45 +542,49 @@ const firebaseConfig = {
     measurementId: "G-BP4V8CK2Z8"
 };
 
-// Initialiser Firebase
 firebase.initializeApp(firebaseConfig);
 const firestore = firebase.firestore();
+
+// Active le mode hors-ligne pour éviter les pertes de données
+firestore.enablePersistence().catch(function(err) {
+    console.log("Mode hors-ligne non supporté : ", err.code);
+});
+
 const dbDoc = firestore.collection("hotels").doc("lahouse"); 
 
-// Base de données locale par défaut
-let db = { 
+// 1. On charge les données depuis la mémoire du téléphone
+let db = JSON.parse(localStorage.getItem('pms_db_v2')) || { 
     clients: [], activeBookings: [], history: [], finance: [], stock: [], tasks: [], 
     settings: { 
         p1h: 2500, p2h: 5000, p3h: 6000, demi: 10000, nuitee: 10000, sejour24h: 20000,
         rooms: ["Love Room", "Chambre Émeraude", "Chambre Printemps", "Chambre Terre", "Chambre Nuage", "La Royale", "Chambre Candy"]
     } 
 };
-let isDataLoaded = false;
 
-// La nouvelle fonction qui sauvegarde dans le Cloud
+// 2. La fonction de sauvegarde (téléphone + Cloud)
 function saveDB() { 
-    localStorage.setItem('pms_db_v2', JSON.stringify(db)); // Sauvegarde locale
-    if(!isDataLoaded) return; // Attend le chargement initial
-
+    localStorage.setItem('pms_db_v2', JSON.stringify(db)); 
+    
     dbDoc.set(db).catch((error) => {
         console.error("Erreur de synchronisation : ", error);
-        alert("Erreur de connexion internet. Les données ne sont pas sauvegardées sur le Cloud.");
     });
 }
 
-// --- ÉCOUTE EN TEMPS RÉEL ---
+// 3. Synchronisation en temps réel avec le Cloud
 dbDoc.onSnapshot((docSnapshot) => {
     if (docSnapshot.exists) {
-        db = docSnapshot.data();
+        const cloudData = docSnapshot.data();
+        if (cloudData && cloudData.settings) {
+            db = cloudData;
+        }
     } else {
-        dbDoc.set(db); // Première utilisation
+        dbDoc.set(db); // Si le Cloud est vide, on envoie les données locales
     }
-    isDataLoaded = true;
     
     if (typeof refreshUI === 'function') refreshUI();
 });
 
-// Fonction pour rafraîchir l'affichage
+// 4. Rafraîchissement de l'écran
 function refreshUI() {
     renderSummary();
     if(document.getElementById('tab-chambres') && document.getElementById('tab-chambres').classList.contains('active')) renderRooms();
@@ -591,9 +595,8 @@ function refreshUI() {
     if(document.getElementById('tab-crm') && document.getElementById('tab-crm').classList.contains('active')) renderClients();
     if(document.getElementById('tab-parametres') && document.getElementById('tab-parametres').classList.contains('active')) renderRoomSettings();
     updateBadges();
-} 
-
-    
+}
+ 
 
    function switchTab(tabId, el) {
     document.querySelectorAll('.section-content').forEach(s => s.classList.remove('active'));
