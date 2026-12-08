@@ -1023,6 +1023,28 @@ function finishCleaning(room) {
 } 
 
     // ================= 6. COMPTA =================
+  function addFinance() {
+    const type = document.getElementById('f_type').value;
+    const desc = document.getElementById('f_desc').value;
+    const amount = parseInt(document.getElementById('f_amount').value);
+    const method = document.getElementById('f_method').value;
+    
+    if(desc && amount) {
+        db.finance.push({ 
+            desc: desc, 
+            amount: amount, 
+            type: type, 
+            method: method, 
+            date: new Date().toISOString() 
+        });
+        saveDB(); 
+        document.getElementById('f_desc').value=''; 
+        document.getElementById('f_amount').value=''; 
+        renderFinance();
+    } else {
+        alert("Veuillez remplir le motif et le montant.");
+    }
+}
     function renderFinance() {
         const list = document.getElementById('comptaList');
         list.innerHTML = '';
