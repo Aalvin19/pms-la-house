@@ -1,3 +1,4 @@
+<!DOCTYPE html>
 <html lang="fr">
 <head>
     <meta charset="UTF-8">
@@ -204,6 +205,9 @@
         @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.6; } 100% { opacity: 1; } }
     </style>
 </head>
+<!-- Firebase SDK -->
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
 <body>
 <!-- ÉCRAN DE VERROUILLAGE (PIN TACTILE) -->
 <div id="lockScreen" class="lock-screen">
@@ -528,9 +532,69 @@
 
 <script>
     // ================= BASE DE DONNÉES LOCALE =================
-    let db = JSON.parse(localStorage.getItem('pms_db_v2')) || { clients: [], activeBookings: [], history: [], finance: [], stock: [], tasks: [] };
+   // --- INITIALISATION FIREBASE ---
+const firebaseConfig = {
+    apiKey: "AIzaSyBop7v7FmmIVZgyQitnxxcjGSrQqWmIW3U",
+    authDomain: "pms-la-house.firebaseapp.com",
+    projectId: "pms-la-house",
+    storageBucket: "pms-la-house.firebasestorage.app",
+    messagingSenderId: "643492801004",
+    appId: "1:643492801004:web:5ea2be52f844ec035cf8c9",
+    measurementId: "G-BP4V8CK2Z8"
+};
 
-    function saveDB() { localStorage.setItem('pms_db_v2', JSON.stringify(db)); }
+// Initialiser Firebase
+firebase.initializeApp(firebaseConfig);
+const firestore = firebase.firestore();
+const dbDoc = firestore.collection("hotels").doc("lahouse"); 
+
+// Base de données locale par défaut
+let db = { 
+    clients: [], activeBookings: [], history: [], finance: [], stock: [], tasks: [], 
+    settings: { 
+        p1h: 2500, p2h: 5000, p3h: 6000, demi: 10000, nuitee: 10000, sejour24h: 20000,
+        rooms: ["Love Room", "Chambre Émeraude", "Chambre Printemps", "Chambre Terre", "Chambre Nuage", "La Royale", "Chambre Candy"]
+    } 
+};
+let isDataLoaded = false;
+
+// La nouvelle fonction qui sauvegarde dans le Cloud
+function saveDB() { 
+    localStorage.setItem('pms_db_v2', JSON.stringify(db)); // Sauvegarde locale
+    if(!isDataLoaded) return; // Attend le chargement initial
+
+    dbDoc.set(db).catch((error) => {
+        console.error("Erreur de synchronisation : ", error);
+        alert("Erreur de connexion internet. Les données ne sont pas sauvegardées sur le Cloud.");
+    });
+}
+
+// --- ÉCOUTE EN TEMPS RÉEL ---
+dbDoc.onSnapshot((docSnapshot) => {
+    if (docSnapshot.exists) {
+        db = docSnapshot.data();
+    } else {
+        dbDoc.set(db); // Première utilisation
+    }
+    isDataLoaded = true;
+    
+    if (typeof refreshUI === 'function') refreshUI();
+});
+
+// Fonction pour rafraîchir l'affichage
+function refreshUI() {
+    renderSummary();
+    if(document.getElementById('tab-chambres') && document.getElementById('tab-chambres').classList.contains('active')) renderRooms();
+    if(document.getElementById('tab-menage') && document.getElementById('tab-menage').classList.contains('active')) renderCleaning();
+    if(document.getElementById('tab-compta') && document.getElementById('tab-compta').classList.contains('active')) renderFinance();
+    if(document.getElementById('tab-stock') && document.getElementById('tab-stock').classList.contains('active')) renderStock();
+    if(document.getElementById('tab-taches') && document.getElementById('tab-taches').classList.contains('active')) renderTasks();
+    if(document.getElementById('tab-crm') && document.getElementById('tab-crm').classList.contains('active')) renderClients();
+    if(document.getElementById('tab-parametres') && document.getElementById('tab-parametres').classList.contains('active')) renderRoomSettings();
+    updateBadges();
+} 
+
+    
 
    function switchTab(tabId, el) {
     document.querySelectorAll('.section-content').forEach(s => s.classList.remove('active'));
@@ -1241,29 +1305,29 @@ window.onpopstate = function(event) {
     }
 };
   window.onload = function() {
-    updateClientSelect();
-    renderSummary();
-    updateBadges();
-    loadSettings();
-
+    checkStartupLock();      
+    
     // Auto-remplissage du prix lors du choix de la formule
-    document.getElementById('b_formule').addEventListener('change', function() {
-        const formule = this.value;
-        let prix = 0;
-        
-        if (formule === "Passage 1h") prix = db.settings.p1h;
-        if (formule === "Passage 2h") prix = db.settings.p2h;
-        if (formule === "Passage 3h") prix = db.settings.p3h;
-        if (formule === "Demi-journée") prix = db.settings.demi;
-        if (formule === "Nuitée Standard") prix = db.settings.nuitee;
-        if (formule === "Nuitée Confort +") prix = db.settings.nuitee + 5000; 
-        if (formule === "Séjour 24h") prix = db.settings.sejour24h;
-        
-        if(prix > 0) {
-            document.getElementById('b_price').value = prix;
-        }
-    });
-}; 
+    const formuleSelect = document.getElementById('b_formule');
+    if(formuleSelect) {
+        formuleSelect.addEventListener('change', function() {
+            const formule = this.value;
+            let prix = 0;
+            
+            if (formule === "Passage 1h") prix = db.settings.p1h;
+            if (formule === "Passage 2h") prix = db.settings.p2h;
+            if (formule === "Passage 3h") prix = db.settings.p3h;
+            if (formule === "Demi-journée") prix = db.settings.demi;
+            if (formule === "Nuitée Standard") prix = db.settings.nuitee;
+            if (formule === "Nuitée Confort +") prix = db.settings.nuitee + 5000; 
+            if (formule === "Séjour 24h") prix = db.settings.sejour24h;
+            
+            if(prix > 0) {
+                document.getElementById('b_price').value = prix;
+            }
+        });
+    }
+};
  // Détecter les clics partout sur l'application pour le son
 document.addEventListener('click', function(e) {
     if (e.target.closest('.btn') || 
@@ -1280,4 +1344,4 @@ document.addEventListener('visibilitychange', function() {
         checkStartupLock(); // Vérifie le PIN quand on revient sur l'app
     }
 }); // <-- Ceci ferme le bloc de visibilité
-    </script>
+</script>
