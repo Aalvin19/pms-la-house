@@ -249,7 +249,7 @@
     <p>Système de Gestion (PMS)</p>
 </div>
 
-    <div class="main-container">
+    < class="main-container">
         
         <!-- ================= ONGLET ACCUEIL ================= -->
         <div id="tab-accueil" class="section-content active">
@@ -512,7 +512,6 @@
 </div>
 </div>
 
-    </body>
 
     <!-- Barre de navigation (Icônes) -->
     <div class="bottom-nav">
@@ -1344,4 +1343,11 @@ document.addEventListener('visibilitychange', function() {
         checkStartupLock(); // Vérifie le PIN quand on revient sur l'app
     }
 }); // <-- Ceci ferme le bloc de visibilité
-    </script>
+</script>
+<script>
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js');
+  }
+</script>
+</body>
+</html>
