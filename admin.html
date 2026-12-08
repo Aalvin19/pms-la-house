@@ -1,4 +1,3 @@
-<!DOCTYPE html>
 <html lang="fr">
 <head>
     <meta charset="UTF-8">
@@ -8,7 +7,7 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link rel="manifest" href="manifest.json">
+  <link rel="manifest" href="manifest.json">
     <style>
         :root {
             --primary-gradient: linear-gradient(135deg, #5b6cff, #7b4df5);
@@ -247,8 +246,8 @@
 </div>
 
     <div class="main-container">
-
-      <!-- ================= ONGLET ACCUEIL ================= -->
+        
+        <!-- ================= ONGLET ACCUEIL ================= -->
         <div id="tab-accueil" class="section-content active">
             
             <!-- Menu d'icônes rapides -->
@@ -470,8 +469,8 @@
     <button class="btn btn-outline-primary w-100 mb-2" onclick="exportData()">
         <i class="fas fa-download"></i> Exporter (Sauvegarde)
     </button>
-
-  <button class="btn btn-outline-success w-100" onclick="importData()">
+    
+    <button class="btn btn-outline-success w-100" onclick="importData()">
         <i class="fas fa-upload"></i> Importer une sauvegarde (Coller)
     </button>
 </div>
@@ -749,52 +748,62 @@ function renderDailyHistory() {
     });
 
     // ================= 4. CHAMBRES =================
-    let rooms = db.settings.rooms; // On utilise la liste dynamique
+   let rooms = []; // On initialise vide pour éviter les bugs au démarrage 
 
     function renderRooms() {
-        const grid = document.getElementById('roomsGrid');
-        grid.innerHTML = '';
-        
-        rooms.forEach(r => {
-            const booking = db.activeBookings.find(b => b.room === r);
-            let html = '';
-            
-            if (booking) {
-                const inT = new Date(booking.start).toLocaleTimeString('fr-FR', {hour:'2-digit', minute:'2-digit'});
-                const outT = new Date(booking.end).toLocaleTimeString('fr-FR', {hour:'2-digit', minute:'2-digit'});
-                
-                html = `
-                <div class="wave-card status-occupe p-3 mb-3">
-                    <div class="d-flex justify-content-between align-items-center mb-2">
-                        <strong style="font-size: 1.1rem;">${r}</strong>
-                        <span class="badge" style="background:#fee2e2; color:#dc2626;">Occupée</span>
-                    </div>
-                    <p class="list-title mb-1">${booking.clientName}</p>
-                    <p class="list-subtitle mb-2">${booking.formule} (${inT} - ${outT})</p>
-                    <div class="d-flex justify-content-between align-items-center">
-                        <span id="timer-${booking.id}" class="timer-box">...</span>
-                        <div class="d-flex gap-2">
-    <button class="btn btn-sm btn-outline-primary" onclick="extendBooking('${booking.id}')"><i class="fas fa-clock"></i> +1h</button>
-    <button class="btn btn-sm btn-outline-danger" onclick="checkout('${booking.id}')">Libérer</button>
-</div>
-                    </div>
-                </div>`;
-                setTimeout(() => startTimer(booking.id, new Date(booking.end).getTime(), r, booking.clientName), 100);
-            } else if (db.history.find(h => h.room === r && h.needsCleaning)) {
-                 html = `
-                <div class="wave-card status-menage p-3 mb-3">
-                    <div class="d-flex justify-content-between mb-2"><strong>${r}</strong><span class="badge" style="background:#fef08a; color:#ca8a04;">À nettoyer</span></div>
-                    <button class="btn btn-sm btn-outline-warning w-100" onclick="switchTab('menage', null)">Voir le ménage</button>
-                </div>`;
-            } else {
-                html = `
-                <div class="wave-card status-libre p-3 mb-3">
-                    <div class="d-flex justify-content-between mb-2"><strong>${r}</strong><span class="badge" style="background:#dcfce7; color:#16a34a;">Libre</span></div>
-                </div>`;
-            }
-            grid.innerHTML += `<div class="col-12 col-md-6">${html}</div>`;
-        });
+    const grid = document.getElementById('roomsGrid');
+    if(!grid) return;
+    grid.innerHTML = '';
+    
+    // On s'assure que la liste des chambres existe TOUJOURS
+    if (!db.settings) db.settings = {};
+    if (!db.settings.rooms) {
+        db.settings.rooms = ["Love Room", "Chambre Émeraude", "Chambre Printemps", "Chambre Terre", "Chambre Nuage", "La Royale", "Chambre Candy"];
+        saveDB();
     }
+
+    const roomsList = db.settings.rooms;
+
+    roomsList.forEach(r => {
+        const booking = db.activeBookings.find(b => b.room === r);
+        let html = '';
+        
+        if (booking) {
+            const inT = new Date(booking.start).toLocaleTimeString('fr-FR', {hour:'2-digit', minute:'2-digit'});
+            const outT = new Date(booking.end).toLocaleTimeString('fr-FR', {hour:'2-digit', minute:'2-digit'});
+            
+            html = `
+            <div class="wave-card status-occupe p-3 mb-3">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <strong style="font-size: 1.1rem;">${r}</strong>
+                    <span class="badge" style="background:#fee2e2; color:#dc2626;">Occupée</span>
+                </div>
+                <p class="list-title mb-1">${booking.clientName}</p>
+                <p class="list-subtitle mb-2">${booking.formule} (${inT} - ${outT})</p>
+                <div class="d-flex justify-content-between align-items-center">
+                    <span id="timer-${booking.id}" class="timer-box">...</span>
+                    <div class="d-flex gap-2">
+                        <button class="btn btn-sm btn-outline-primary" onclick="extendBooking('${booking.id}')"><i class="fas fa-clock"></i> +1h</button>
+                        <button class="btn btn-sm btn-outline-danger" onclick="checkout('${booking.id}')">Libérer</button>
+                    </div>
+                </div>
+            </div>`;
+            setTimeout(() => startTimer(booking.id, new Date(booking.end).getTime(), r, booking.clientName), 100);
+        } else if (db.history.find(h => h.room === r && h.needsCleaning)) {
+             html = `
+            <div class="wave-card status-menage p-3 mb-3">
+                <div class="d-flex justify-content-between mb-2"><strong>${r}</strong><span class="badge" style="background:#fef08a; color:#ca8a04;">À nettoyer</span></div>
+                <button class="btn btn-sm btn-outline-warning w-100" onclick="switchTab('menage', document.getElementById('nav-menage'))">Voir le ménage</button>
+            </div>`;
+        } else {
+            html = `
+            <div class="wave-card status-libre p-3 mb-3">
+                <div class="d-flex justify-content-between mb-2"><strong>${r}</strong><span class="badge" style="background:#dcfce7; color:#16a34a;">Libre</span></div>
+            </div>`;
+        }
+        grid.innerHTML += `<div class="col-12 col-md-6">${html}</div>`;
+    });
+}
 
     function startTimer(id, endTime, room, client) {
         const el = document.getElementById('timer-' + id);
@@ -1064,7 +1073,90 @@ function deleteStock(index) {
                 </div>
             </div>`;
         });
-      }
+    }
+
+    function toggleTask(index) { db.tasks[index].done = !db.tasks[index].done; saveDB(); renderTasks(); updateBadges(); }
+    function deleteTask(index) { db.tasks.splice(index, 1); saveDB(); renderTasks(); }
+  
+// ================= 9. PARAMÈTRES & TARIFS =================
+// On initialise les tarifs par défaut si c'est la première fois
+if (!db.settings) {
+    db.settings = {
+        p1h: 2500, p2h: 5000, p3h: 6000, 
+        demi: 10000, nuitee: 10000, sejour24h: 20000
+    };
+    saveDB();
+} // <-- Cette accolade ferme le premier if
+
+// Si on n'a pas encore de liste de chambres personnalisée, on crée la liste par défaut
+if (!db.settings.rooms) {
+    db.settings.rooms = ["Love Room", "Chambre Émeraude", "Chambre Printemps", "Chambre Terre", "Chambre Nuage", "La Royale", "Chambre Candy"];
+    saveDB();
+} // <-- Cette accolade ferme le deuxième if
+
+function loadSettings() {
+    document.getElementById('price-1h').value = db.settings.p1h;
+    document.getElementById('price-2h').value = db.settings.p2h;
+    document.getElementById('price-3h').value = db.settings.p3h;
+    document.getElementById('price-demi').value = db.settings.demi;
+    document.getElementById('price-nuitee').value = db.settings.nuitee;
+    document.getElementById('price-24h').value = db.settings.sejour24h;
+  
+}
+function saveSettings() {
+    db.settings.p1h = parseInt(document.getElementById('price-1h').value) || 0;
+    db.settings.p2h = parseInt(document.getElementById('price-2h').value) || 0;
+    db.settings.p3h = parseInt(document.getElementById('price-3h').value) || 0;
+    db.settings.demi = parseInt(document.getElementById('price-demi').value) || 0;
+    db.settings.nuitee = parseInt(document.getElementById('price-nuitee').value) || 0;
+    db.settings.sejour24h = parseInt(document.getElementById('price-24h').value) || 0;
+    
+    saveDB();
+    alert("Tarifs enregistrés avec succès !");
+    switchTab('accueil', document.getElementById('nav-accueil'));
+}
+
+
+  // ================= 10. SAUVEGARDE & RÉINITIALISATION =================
+function exportData() {
+    try {
+        const dataStr = JSON.stringify(db);
+        navigator.clipboard.writeText(dataStr).then(() => {
+            alert("✅ Sauvegarde copiée dans le presse-papiers !\n\nOuvrez WhatsApp, envoyez ce texte à votre propre numéro pour le garder en sécurité.");
+        }).catch(err => {
+            alert("Voici vos données à copier manuellement :\n\n" + dataStr);
+        });
+    } catch(e) {
+        alert("Erreur lors de l'exportation.");
+    }
+}
+
+function importData() {
+    const dataStr = prompt("Collez ici votre code de  (le texte que vous avez copié) :");
+    
+    if (dataStr) {
+        try {
+            const importedData = JSON.parse(dataStr);
+            if(confirm("Attention : Cela va écraser toutes les données actuelles. Continuer ?")) {
+                db = importedData;
+                saveDB();
+                alert("Sauvegarde restaurée avec succès ! L'application va se recharger.");
+                location.reload();
+            }
+        } catch (error) {
+            alert("Erreur : Le texte collé n'est pas valide.");
+        }
+    }
+}
+  // ================= 11. SÉCURITÉ (CODE PIN) =================
+let currentPin = "";
+
+function checkStartupLock() {
+    const savedPin = localStorage.getItem('pms_pin');
+    if (savedPin) {
+        document.getElementById('lockScreen').style.display = 'flex';
+    }
+}
 
 function pressPin(num) {
     if (currentPin.length < 4) {
@@ -1188,4 +1280,4 @@ document.addEventListener('visibilitychange', function() {
         checkStartupLock(); // Vérifie le PIN quand on revient sur l'app
     }
 }); // <-- Ceci ferme le bloc de visibilité
-</script>
+    </script>
