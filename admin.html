@@ -948,7 +948,21 @@ if (dist <= 10 * 60 * 1000 && !el.classList.contains('timer-warning')) {
         const index = db.activeBookings.findIndex(b => b.id === bookingId);
         if(index === -1) return;
         const b = db.activeBookings[index];
-        
+     // 1. ON AFFICHE LE REÇU (avant de fermer)
+showReceipt(b.clientName, b.room, b.price, b.clientPhone, b.start);
+
+// 2. ON CRÉE LA TÂCHE URGENTE POUR L'AVIS
+const reviewLink = "https://g.page/r/TON_LIEN_GOOGLE/review"; // ⚠️ Remplace par ton vrai lien Google plus tard
+const reviewTask = `⭐ Demander un avis à ${b.clientName}`;
+
+db.tasks.push({ 
+    text: reviewTask, 
+    done: false, 
+    isUrgent: true, 
+    phone: b.clientPhone, 
+    clientName: b.clientName,
+    reviewLink: reviewLink 
+});   
         db.history.push({ room: b.room, date: new Date().toISOString(), needsCleaning: true });
         db.finance.push({ desc: `${b.room} - ${b.clientName}`, amount: b.price, date: new Date().toISOString() });
         
@@ -1155,21 +1169,35 @@ function deleteStock(index) {
         }
     }
     
-    function renderTasks() {
-        const list = document.getElementById('taskList');
-        list.innerHTML = '';
-        db.tasks.forEach((t, i) => {
-            let style = t.done ? 'text-decoration: line-through; color: #a0aec0;' : 'font-weight:600;';
-            list.innerHTML += `
-            <div class="list-item">
-                <span style="${style}">${t.text}</span>
-                <div>
-                    <button class="btn btn-sm text-success" onclick="toggleTask(${i})"><i class="fas fa-check"></i></button>
-                    <button class="btn btn-sm text-danger" onclick="deleteTask(${i})"><i class="fas fa-times"></i></button>
-                </div>
-            </div>`;
-        });
-    }
+   function renderTasks() {
+    const list = document.getElementById('taskList');
+    list.innerHTML = '';
+    db.tasks.forEach((t, i) => {
+        let style = t.done ? 'text-decoration: line-through; color: #a0aec0;' : 'font-weight:600;';
+        let urgentBadge = '';
+        let actionBtn = '';
+
+        // Si c'est une tâche urgente (Avis client)
+        if(t.isUrgent && !t.done) {
+            urgentBadge = `<span class="badge bg-danger me-2">URGENT</span>`;
+            actionBtn = `<button class="btn btn-sm btn-outline-primary me-1" onclick="copyReviewMessage('${t.clientName}', '${t.reviewLink}')" title="Copier le message"><i class="fas fa-copy"></i></button>`;
+            actionBtn += `<button class="btn btn-sm btn-success me-1" onclick="sendReviewWhatsApp('${t.phone}', '${t.clientName}', '${t.reviewLink}')" title="Envoyer WhatsApp"><i class="fab fa-whatsapp"></i></button>`;
+        }
+
+        // On ajoute un fond rouge clair si c'est urgent
+        let bgStyle = t.isUrgent && !t.done ? 'background-color: #fff5f5; border-left: 3px solid #dc3545;' : '';
+
+        list.innerHTML += `
+        <div class="list-item" style="${bgStyle}">
+            <span style="${style}">${urgentBadge} ${t.text}</span>
+            <div>
+                ${actionBtn}
+                <button class="btn btn-sm text-success" onclick="toggleTask(${i})"><i class="fas fa-check"></i></button>
+                <button class="btn btn-sm text-danger" onclick="deleteTask(${i})"><i class="fas fa-times"></i></button>
+            </div>
+        </div>`;
+    });
+} 
 
     function toggleTask(index) { db.tasks[index].done = !db.tasks[index].done; saveDB(); renderTasks(); updateBadges(); }
     function deleteTask(index) { db.tasks.splice(index, 1); saveDB(); renderTasks(); }
@@ -1373,6 +1401,30 @@ window.onpopstate = function(event) {
         switchTab('accueil', document.getElementById('nav-accueil'));
     }
 };
+ // Fonction pour copier le message d'avis
+function copyReviewMessage(clientName, link) {
+    const message = `Bonjour ${clientName}, c'était un plaisir de vous accueillir à La House Palace ! 🏨\n\nAuriez-vous 1 minute pour nous laisser un avis sur Google ? Cela nous aiderait énormément :\n👉 ${link}\n\nMerci et à bientôt !`;
+    
+    navigator.clipboard.writeText(message).then(() => {
+        alert("✅ Message copié ! Vous pouvez le coller dans WhatsApp.");
+    }).catch(err => {
+        alert("Erreur de copie. Voici le message :\n\n" + message);
+    });
+}
+
+// Fonction pour envoyer directement par WhatsApp
+function sendReviewWhatsApp(phone, clientName, link) {
+    if(!phone) { alert("Numéro non renseigné. Utilisez le bouton 'Copier'."); return; }
+    
+    let cleanPhone = phone.replace(/\s+/g, '');
+    if(!cleanPhone.startsWith('225') && cleanPhone.startsWith('0')) {
+        cleanPhone = '225' + cleanPhone.substring(1);
+    }
+    
+    const message = `Bonjour ${clientName}, c'était un plaisir de vous accueillir à La House Palace ! 🏨\n\nAuriez-vous 1 minute pour nous laisser un avis sur Google ? Cela nous aiderait énormément :\n👉 ${link}\n\nMerci et à bientôt !`;
+    
+    window.open(`https://wa.me/${cleanPhone}?text=${encodeURIComponent(message)}`, '_blank');
+} 
   window.onload = function() {
     checkStartupLock();      
     
