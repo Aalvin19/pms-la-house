@@ -481,13 +481,21 @@
 
 <!-- SÉCURITÉ (CODE PIN) -->
 <div class="wave-card mt-3">
-    <h5 style="font-weight: 700; margin-bottom: 15px;">Sécurité de l'application</h5>
-    <p class="text-muted" style="font-size: 0.85rem;">Définissez un code à 4 chiffres pour protéger l'accès.</p>
-    <div class="input-group mb-3">
-        <input type="number" id="newPin" class="form-control" maxlength="4" placeholder="Ex: 1234">
-        <button class="btn btn-primary" onclick="savePin()">Activer</button>
-    </div>
-    <button class="btn btn-outline-danger w-100" onclick="removePin()">Désactiver le code PIN</button>
+  <h5 style="font-weight: 700; margin-bottom: 15px;">Sécurité & Accès</h5>
+<p class="text-muted" style="font-size: 0.85rem;">Définissez un code Patron (accès total) et un code Employé (accès limité).</p>
+
+<label style="font-size:0.85rem; font-weight:600;">Code Patron (Admin)</label>
+<div class="input-group mb-2">
+    <input type="number" id="newPin" class="form-control" maxlength="4" placeholder="Ex: 1234">
+</div>
+
+<label style="font-size:0.85rem; font-weight:600;">Code Employé</label>
+<div class="input-group mb-3">
+    <input type="number" id="newStaffPin" class="form-control" maxlength="4" placeholder="Ex: 0000">
+</div>
+
+<button class="btn btn-primary w-100 mb-2" onclick="savePin()">Enregistrer les codes</button>
+<button class="btn btn-outline-danger w-100" onclick="removePin()">Désactiver les codes PIN</button>  
 </div>
 <!-- GESTION DES CHAMBRES -->
 <div class="wave-card mt-3">
@@ -1240,9 +1248,15 @@ function importData() {
 let currentPin = "";
 
 function checkStartupLock() {
-    const savedPin = localStorage.getItem('pms_pin');
-    if (savedPin) {
+    const adminPin = localStorage.getItem('pms_pin_admin');
+    if (adminPin) {
         document.getElementById('lockScreen').style.display = 'flex';
+        currentPin = "";
+        updateDots();
+    } else {
+        // Si aucun code n'est défini, on ouvre en mode Admin par défaut
+        localStorage.setItem('pms_role', 'admin');
+        if (typeof applyRole === 'function') applyRole();
     }
 }
 
@@ -1277,11 +1291,15 @@ function updateDots() {
 }
 
 function checkPin() {
-    const savedPin = localStorage.getItem('pms_pin');
-    if (currentPin === savedPin) {
-        document.getElementById('lockScreen').style.display = 'none';
-        currentPin = "";
-        updateDots();
+    const adminPin = localStorage.getItem('pms_pin_admin');
+    const staffPin = localStorage.getItem('pms_pin_staff');
+    
+    if (currentPin === adminPin) {
+        localStorage.setItem('pms_role', 'admin');
+        unlockApp();
+    } else if (currentPin === staffPin) {
+        localStorage.setItem('pms_role', 'staff');
+        unlockApp();
     } else {
         if(typeof playAlarm === 'function') playAlarm();
         setTimeout(() => {
@@ -1292,26 +1310,54 @@ function checkPin() {
     }
 }
 
+// Nouvelle fonction pour déverrouiller et appliquer les droits
+function unlockApp() {
+    document.getElementById('lockScreen').style.display = 'none';
+    currentPin = "";
+    updateDots();
+    applyRole(); // On applique les droits (cacher les onglets)
+}
+
+// Fonction qui cache les onglets selon le rôle
+function applyRole() {
+    const role = localStorage.getItem('pms_role') || 'staff'; 
+    const adminOnlyTabs = ['nav-compta', 'nav-stock']; // Les onglets réservés au patron
+    
+    adminOnlyTabs.forEach(tabId => {
+        const tab = document.getElementById(tabId);
+        if (tab) {
+            if (role === 'admin') {
+                tab.style.display = 'flex'; // Visible
+            } else {
+                tab.style.display = 'none'; // Caché
+            }
+        }
+    });
+}
+
 function savePin() {
-    const pin = document.getElementById('newPin').value;
-    if (pin.length === 4) {
-        localStorage.setItem('pms_pin', pin);
-        document.getElementById('newPin').value = '';
-        alert("Code PIN activé avec succès !");
+    const adminPin = document.getElementById('newPin').value;
+    const staffPin = document.getElementById('newStaffPin').value;
+    
+    if (adminPin.length === 4 && staffPin.length === 4) {
+        localStorage.setItem('pms_pin_admin', adminPin);
+        localStorage.setItem('pms_pin_staff', staffPin);
+        alert("Codes PIN enregistrés avec succès !\n\nPatron : " + adminPin + "\nEmployé : " + staffPin);
         
-        // On verrouille l'écran immédiatement après l'activation
+        // On verrouille l'écran immédiatement pour tester
         currentPin = "";
         updateDots();
         document.getElementById('lockScreen').style.display = 'flex';
     } else {
-        alert("Veuillez entrer exactement 4 chiffres.");
+        alert("Veuillez entrer exactement 4 chiffres pour les DEUX codes.");
     }
 }
 
 function removePin() {
     if(confirm("Voulez-vous vraiment désactiver la sécurité ?")) {
-        localStorage.removeItem('pms_pin');
-        alert("Code PIN désactivé.");
+        localStorage.removeItem('pms_pin_admin');
+        localStorage.removeItem('pms_pin_staff');
+        alert("Codes PIN désactivés.");
     }
 }
     // ================= INITIALISATION =================
