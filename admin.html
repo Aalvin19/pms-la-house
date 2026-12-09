@@ -1321,8 +1321,7 @@ function unlockApp() {
 // Fonction qui cache les onglets selon le rôle
 function applyRole() {
     const role = localStorage.getItem('pms_role') || 'staff'; 
-    const adminOnlyTabs = ['nav-compta', 'nav-stock']; // Les onglets réservés au patron
-    
+  const adminOnlyTabs = ['nav-compta', 'nav-parametres'];
     adminOnlyTabs.forEach(tabId => {
         const tab = document.getElementById(tabId);
         if (tab) {
