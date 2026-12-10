@@ -209,6 +209,21 @@
 <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
 <body>
+  <!-- FENÊTRE MODALE HISTORIQUE CHAMBRE -->
+<div id="roomHistoryModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.7); z-index:10000; padding:20px; overflow-y:auto;">
+    <div style="background:white; max-width:400px; margin:20px auto; padding:20px; border-radius:12px; position:relative;">
+        <button onclick="document.getElementById('roomHistoryModal').style.display='none'" style="position:absolute; top:10px; right:10px; border:none; background:none; font-size:1.5rem; cursor:pointer;">✖</button>
+        
+        <div style="text-align:center; margin-bottom:20px;">
+            <h4 style="font-family:'Playfair Display', serif; margin:0; color:#1a2b4c;" id="historyRoomName">Historique</h4>
+            <p style="margin:5px 0; font-size:0.8rem; color:#777;">7 derniers jours</p>
+        </div>
+
+        <div id="roomHistoryContent" style="font-size:0.9rem; line-height:1.6;">
+            <!-- Le contenu s'affichera ici -->
+        </div>
+    </div>
+</div>
  <!-- FENÊTRE MODALE REÇU -->
 <div id="receiptModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.7); z-index:10000; padding:20px; overflow-y:auto;">
     <div style="background:white; max-width:400px; margin:20px auto; padding:20px; border-radius:12px; position:relative;">
@@ -861,7 +876,7 @@ if (isRoomOccupied) {
             html = `
             <div class="wave-card status-occupe p-3 mb-3">
                 <div class="d-flex justify-content-between align-items-center mb-2">
-                    <strong style="font-size: 1.1rem;">${r}</strong>
+                    <strong style="font-size: 1.1rem; cursor:pointer; text-decoration: underline;" onclick="showRoomHistory('${r}')">${r}</strong>
                     <span class="badge" style="background:#fee2e2; color:#dc2626;">Occupée</span>
                 </div>
                 <p class="list-title mb-1">${booking.clientName}</p>
@@ -878,13 +893,13 @@ if (isRoomOccupied) {
         } else if (db.history.find(h => h.room === r && h.needsCleaning)) {
              html = `
             <div class="wave-card status-menage p-3 mb-3">
-                <div class="d-flex justify-content-between mb-2"><strong>${r}</strong><span class="badge" style="background:#fef08a; color:#ca8a04;">À nettoyer</span></div>
+               <div class="d-flex justify-content-between mb-2" onclick="showRoomHistory('${r}')" style="cursor:pointer;"><strong>${r}</strong><span class="badge" style="background:#fef08a; color:#ca8a04;">À nettoyer</span></div> 
                 <button class="btn btn-sm btn-outline-warning w-100" onclick="switchTab('menage', document.getElementById('nav-menage'))">Voir le ménage</button>
             </div>`;
         } else {
             html = `
             <div class="wave-card status-libre p-3 mb-3">
-                <div class="d-flex justify-content-between mb-2"><strong>${r}</strong><span class="badge" style="background:#dcfce7; color:#16a34a;">Libre</span></div>
+               <div class="d-flex justify-content-between mb-2" onclick="showRoomHistory('${r}')" style="cursor:pointer;"><strong>${r}</strong><span class="badge" style="background:#dcfce7; color:#16a34a;">Libre</span></div> 
             </div>`;
         }
         grid.innerHTML += `<div class="col-12 col-md-6">${html}</div>`;
@@ -1496,6 +1511,45 @@ function sendReceiptWhatsApp() {
         window.open(`https://wa.me/${cleanPhone}?text=${encodeURIComponent(currentReceiptText)}`, '_blank');
     } else { alert("Numéro non renseigné."); }
 }
+// ================= 13. HISTORIQUE PAR CHAMBRE =================
+function showRoomHistory(roomName) {
+    document.getElementById('historyRoomName').innerText = "Chambre : " + roomName;
+    
+    const content = document.getElementById('roomHistoryContent');
+    content.innerHTML = '';
+    
+    const oneWeekAgo = new Date();
+    oneWeekAgo.setDate(oneWeekAgo.getDate() - 7);
+    
+    // On cherche les libérations de cette chambre
+    const roomEvents = db.history.filter(h => h.room === roomName && new Date(h.date) >= oneWeekAgo);
+    
+    // On trie du plus récent au plus ancien
+    roomEvents.sort((a, b) => new Date(b.date) - new Date(a.date));
+    
+    if(roomEvents.length === 0) {
+        content.innerHTML = '<p class="text-center text-muted">Aucun passage enregistré cette semaine.</p>';
+    } else {
+        roomEvents.forEach(h => {
+            const d = new Date(h.date);
+            const dateStr = d.toLocaleDateString('fr-FR', {weekday: 'long', day: 'numeric', month: 'short'});
+            const timeStr = d.toLocaleTimeString('fr-FR', {hour: '2-digit', minute: '2-digit'});
+            
+            // On affiche la date et l'heure de libération
+            content.innerHTML += `
+                <div class="list-item" style="padding: 10px 0;">
+                    <div>
+                        <p class="list-title" style="margin:0; font-size:0.9rem;">Libérée le ${dateStr}</p>
+                        <p class="list-subtitle">à ${timeStr}</p>
+                    </div>
+                    <i class="fas fa-check-circle text-success"></i>
+                </div>
+            `;
+        });
+    }
+    
+    document.getElementById('roomHistoryModal').style.display = 'block';
+}  
   window.onload = function() {
     checkStartupLock();      
     
