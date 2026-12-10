@@ -299,12 +299,12 @@
             <!-- Résumé rapide -->
             <div class="wave-card">
                 <h5 style="font-weight: 700; margin-bottom: 15px;">Aujourd'hui</h5>
-                <div class="list-item">
-                    <div>
-                        <p class="list-title">Chambres occupées</p>
-                    </div>
-                    <div class="list-amount" id="summary-occupied">0</div>
-                </div>
+                <div class="list-item" onclick="switchTab('chambres', document.getElementById('nav-chambres'))" style="cursor: pointer;">
+    <div>
+        <p class="list-title">Chambres occupées <i class="fas fa-chevron-right" style="font-size:0.7rem; color:#ccc;"></i></p>
+    </div>
+    <div class="list-amount" id="summary-occupied">0</div>
+</div>
                 <div class="list-item">
                     <div>
                         <p class="list-title">Encaissé aujourd'hui</p>
@@ -730,63 +730,46 @@ function renderSummary() {
 
 function renderDailyHistory() {
     const list = document.getElementById('dailyHistoryList');
-    if(!list) return; // Sécurité
+    if(!list) return; 
     list.innerHTML = '';
+    
     const todayStr = new Date().toDateString();
+    const oneWeekAgo = new Date();
+    oneWeekAgo.setDate(oneWeekAgo.getDate() - 7); // Il y a 7 jours
     
-    let events = [];
+    // On va chercher TOUT l'historique (chambres libérées) des 7 derniers jours
+    let roomEvents = db.history.filter(h => new Date(h.date) >= oneWeekAgo);
     
-    // Opérations financières
-    db.finance.forEach(f => {
-        if (new Date(f.date).toDateString() === todayStr) {
-            events.push({
-                time: new Date(f.date),
-                title: f.desc,
-                amount: f.amount,
-                isIncome: f.type === 'in' || !f.type
-            });
-        }
-    });
+    // On trie du plus récent au plus ancien
+    roomEvents.sort((a, b) => new Date(b.date) - new Date(a.date));
     
-    // Libérations de chambres
-    db.history.forEach(h => {
-        if (new Date(h.date).toDateString() === todayStr) {
-             events.push({
-                time: new Date(h.date),
-                title: `Chambre ${h.room} libérée`,
-                amount: 0
-            });
-        }
-    });
-    
-    events.sort((a, b) => b.time - a.time);
-    
-    if(events.length === 0) {
-        list.innerHTML = '<p class="text-muted text-center" style="font-size:0.9rem; padding: 10px;">Aucun mouvement aujourd\'hui.</p>';
+    if(roomEvents.length === 0) {
+        list.innerHTML = '<p class="text-muted text-center" style="font-size:0.9rem; padding: 10px;">Aucun mouvement cette semaine.</p>';
         return;
     }
     
-    events.forEach(e => {
-        let timeStr = e.time.toLocaleTimeString('fr-FR', {hour: '2-digit', minute: '2-digit'});
-        let amountHtml = '';
+    // On affiche les événements
+    roomEvents.forEach(e => {
+        let eventDate = new Date(e.date);
+        let timeStr = eventDate.toLocaleTimeString('fr-FR', {hour: '2-digit', minute: '2-digit'});
+        let dateStr = eventDate.toLocaleDateString('fr-FR', {weekday: 'short', day: 'numeric'});
         
-        if (e.amount > 0) {
-            let colorClass = e.isIncome ? 'text-success' : 'text-danger';
-            let sign = e.isIncome ? '+' : '-';
-            amountHtml = `<div class="list-amount ${colorClass}">${sign}${e.amount} FCFA</div>`;
-        }
+        // Est-ce aujourd'hui ?
+        let isToday = eventDate.toDateString() === todayStr;
+        let labelDate = isToday ? "Aujourd'hui à " + timeStr : dateStr + " à " + timeStr;
         
         list.innerHTML += `
             <div class="list-item">
                 <div>
-                    <p class="list-title">${e.title}</p>
-                    <p class="list-subtitle">${timeStr}</p>
+                    <p class="list-title"><i class="fas fa-door-open text-success"></i> Chambre ${e.room} libérée</p>
+                    <p class="list-subtitle">${labelDate}</p>
                 </div>
-                ${amountHtml}
             </div>
         `;
     });
-} 
+}
+    
+    
 
     // ================= 2. CRM =================
     document.getElementById('clientForm').addEventListener('submit', function(e) {
@@ -825,7 +808,14 @@ function renderDailyHistory() {
         e.preventDefault();
         const client = db.clients.find(c => c.id === document.getElementById('b_client').value);
         if(!client) return;
+// VÉRIFICATION : La chambre est-elle déjà occupée ?
+const selectedRoom = document.getElementById('b_room').value;
+const isRoomOccupied = db.activeBookings.find(b => b.room === selectedRoom);
 
+if (isRoomOccupied) {
+    alert(`⛔ ERREUR : La chambre "${selectedRoom}" est déjà occupée par ${isRoomOccupied.clientName}.\n\nVeuillez choisir une autre chambre.`);
+    return; // On arrête tout, on ne crée pas la réservation
+}
         const durationH = parseFloat(document.getElementById('b_duration').value);
         const start = new Date();
         const end = new Date(start.getTime() + (durationH * 60 * 60 * 1000));
