@@ -595,6 +595,7 @@ dbDoc.onSnapshot((docSnapshot) => {
 // 4. Rafraîchissement de l'écran
 function refreshUI() {
     renderSummary();
+    updateClientSelect(); 
     if(document.getElementById('tab-chambres') && document.getElementById('tab-chambres').classList.contains('active')) renderRooms();
     if(document.getElementById('tab-menage') && document.getElementById('tab-menage').classList.contains('active')) renderCleaning();
     if(document.getElementById('tab-compta') && document.getElementById('tab-compta').classList.contains('active')) renderFinance();
@@ -630,7 +631,8 @@ function refreshUI() {
     if(tabId === 'taches') renderTasks();
     if(tabId === 'crm') renderClients();
     if(tabId === 'accueil') renderSummary();
-}  
+    if(tabId === 'reservation' || tabId === 'accueil') updateClientSelect();
+   }  
     // ================= ALARME =================
     function playAlarm() {
         try {
@@ -1472,4 +1474,4 @@ document.addEventListener('visibilitychange', function() {
   }
 </script>
 </body>
-</html>
+    </html>
