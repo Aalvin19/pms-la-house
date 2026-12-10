@@ -1089,17 +1089,44 @@ function finishCleaning(room) {
         alert("Veuillez remplir le motif et le montant.");
     }
 }
-    function renderFinance() {
-        const list = document.getElementById('comptaList');
-        list.innerHTML = '';
-        db.finance.slice().reverse().forEach(f => {
-            list.innerHTML += `
-            <div class="list-item">
-                <div><p class="list-title">${f.desc}</p><p class="list-subtitle">${new Date(f.date).toLocaleDateString()}</p></div>
-                <div class="list-amount">+${f.amount} FCFA</div>
-            </div>`;
-        });
-    }
+   function renderFinance() {
+    const list = document.getElementById('comptaList');
+    list.innerHTML = '';
+    
+    let totalIn = 0;
+    let totalOut = 0;
+
+    // On parcourt toutes les opérations pour calculer les totaux
+    db.finance.slice().reverse().forEach(f => {
+        let isIncome = f.type === 'in' || !f.type; 
+        let colorClass = isIncome ? 'text-success' : 'text-danger';
+        let sign = isIncome ? '+' : '-';
+        
+        if (isIncome) totalIn += f.amount;
+        else totalOut += f.amount;
+
+        // On affiche chaque ligne du journal
+        list.innerHTML += `
+        <div class="list-item">
+            <div>
+                <p class="list-title">${f.desc}</p>
+                <p class="list-subtitle">${new Date(f.date).toLocaleDateString()} ${f.method ? '• ' + f.method : ''}</p>
+            </div>
+            <div class="list-amount ${colorClass}">${sign}${f.amount} FCFA</div>
+        </div>`;
+    });
+
+    // On met à jour les 3 compteurs en haut (ce qui manquait)
+    document.getElementById('total-in').innerText = totalIn.toLocaleString() + " FCFA";
+    document.getElementById('total-out').innerText = totalOut.toLocaleString() + " FCFA";
+    
+    let balance = totalIn - totalOut;
+    let balanceEl = document.getElementById('total-balance');
+    balanceEl.innerText = balance.toLocaleString() + " FCFA";
+    
+    // Si le solde est négatif, on le met en rouge
+    balanceEl.style.color = balance < 0 ? '#dc3545' : '#5b6cff';
+} 
 
     // ================= 7. STOCK =================
 function addStock() {
