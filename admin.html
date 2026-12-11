@@ -571,6 +571,32 @@
     <span class="nav-badge" id="badge-taches">0</span>
 </a>
     </div>
+ <!-- BOUTON FLOTTANT CHAT -->
+<div id="chatButton" onclick="toggleChat()" style="position:fixed; bottom:90px; right:20px; width:60px; height:60px; background:var(--primary-gradient); border-radius:50%; display:flex; align-items:center; justify-content:center; color:white; font-size:1.5rem; box-shadow:0 4px 15px rgba(91,108,255,0.4); cursor:pointer; z-index:999;">
+    <i class="fas fa-comments"></i>
+    <span id="chatBadge" style="display:none; position:absolute; top:0; right:0; background:#dc3545; color:white; font-size:0.65rem; padding:2px 6px; border-radius:50%;">0</span>
+</div>
+
+<!-- FENÊTRE DE CHAT -->
+<div id="chatWindow" style="display:none; position:fixed; bottom:160px; right:20px; width:calc(100% - 40px); max-width:350px; height:400px; background:white; border-radius:15px; box-shadow:0 10px 30px rgba(0,0,0,0.2); z-index:999; flex-direction:column; overflow:hidden;">
+    
+    <!-- En-tête -->
+    <div style="background:var(--primary-gradient); color:white; padding:15px; display:flex; justify-content:space-between; align-items:center;">
+        <span style="font-weight:700;"><i class="fas fa-users"></i> Discussion Équipe</span>
+        <i class="fas fa-times" onclick="toggleChat()" style="cursor:pointer;"></i>
+    </div>
+
+    <!-- Zone des messages -->
+    <div id="chatMessages" style="flex:1; padding:15px; overflow-y:auto; background:#f8f9fa; display:flex; flex-direction:column; gap:10px;">
+        <!-- Les messages s'afficheront ici -->
+    </div>
+
+    <!-- Zone de saisie -->
+    <div style="padding:10px; background:white; border-top:1px solid #eee; display:flex; gap:10px;">
+        <input type="text" id="chatInput" class="form-control" placeholder="Votre message..." onkeypress="if(event.key === 'Enter') sendMessage()">
+        <button class="btn btn-primary" onclick="sendMessage()" style="padding:10px 15px;"><i class="fas fa-paper-plane"></i></button>
+    </div>
+</div>     
 
 <script>
     // ================= BASE DE DONNÉES LOCALE =================
@@ -1549,7 +1575,77 @@ function showRoomHistory(roomName) {
     }
     
     document.getElementById('roomHistoryModal').style.display = 'block';
-}  
+} 
+ // ================= 14. CHAT INTERNE =================
+let chatUnsubscribe = null;
+
+function toggleChat() {
+    const chatWindow = document.getElementById('chatWindow');
+    if (chatWindow.style.display === 'none' || chatWindow.style.display === '') {
+        chatWindow.style.display = 'flex';
+        document.getElementById('chatBadge').style.display = 'none'; // On cache la pastille rouge
+        loadChat();
+    } else {
+        chatWindow.style.display = 'none';
+    }
+}
+
+function loadChat() {
+    if (chatUnsubscribe) chatUnsubscribe(); // On annule l'ancienne écoute
+
+    // On écoute la collection "chat" en temps réel
+    chatUnsubscribe = firestore.collection("chat").orderBy("time", "asc").limitToLast(50)
+        .onSnapshot((snapshot) => {
+            const chatBox = document.getElementById('chatMessages');
+            chatBox.innerHTML = '';
+            
+            snapshot.forEach((doc) => {
+                const msg = doc.data();
+                const timeStr = new Date(msg.time).toLocaleTimeString('fr-FR', {hour: '2-digit', minute: '2-digit'});
+                const isMe = msg.sender === (localStorage.getItem('pms_role') === 'admin' ? 'Patron' : 'Employé');
+                
+                chatBox.innerHTML += `
+                    <div style="max-width: 80%; align-self: ${isMe ? 'flex-end' : 'flex-start'};">
+                        <small style="font-size:0.7rem; color:#777; margin-bottom:2px; display:block; text-align:${isMe ? 'right' : 'left'};">${msg.sender} - ${timeStr}</small>
+                        <div style="background: ${isMe ? '#5b6cff' : 'white'}; color: ${isMe ? 'white' : '#333'}; padding:8px 12px; border-radius:12px; font-size:0.9rem; box-shadow:0 2px 5px rgba(0,0,0,0.05);">
+                            ${msg.text}
+                        </div>
+                    </div>
+                `;
+            });
+            
+            // On fait défiler vers le bas
+            chatBox.scrollTop = chatBox.scrollHeight;
+        });
+}
+
+function sendMessage() {
+    const input = document.getElementById('chatInput');
+    const text = input.value.trim();
+    if (!text) return;
+
+    const sender = localStorage.getItem('pms_role') === 'admin' ? 'Patron' : 'Employé';
+
+    firestore.collection("chat").add({
+        text: text,
+        sender: sender,
+        time: new Date().toISOString()
+    }).then(() => {
+        input.value = '';
+    }).catch((error) => {
+        alert("Erreur d'envoi du message : " + error.message);
+    });
+}
+
+// Pour afficher la pastille rouge quand un nouveau message arrive (optionnel)
+firestore.collection("chat").onSnapshot((snapshot) => {
+    if(document.getElementById('chatWindow').style.display !== 'flex') {
+        const badge = document.getElementById('chatBadge');
+        let count = parseInt(badge.innerText) || 0;
+        badge.innerText = count + 1;
+        badge.style.display = 'block';
+    }
+}); 
   window.onload = function() {
     checkStartupLock();      
     
